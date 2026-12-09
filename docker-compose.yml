@@ -1,0 +1,11 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: righttorent-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - righttorent_mongo_data:/data/db
+volumes:
+  righttorent_mongo_data:

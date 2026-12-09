@@ -1,0 +1,774 @@
+from docx import Document
+from docx.shared import Inches, Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from pathlib import Path
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+
+base = Path(r"C:\Users\ADMIN\Downloads\RightToRent_scraped_data_ready\RightToRent\backend\scripts")
+asset = base / "righttorent_doc_assets"
+asset.mkdir(exist_ok=True)
+output = base / "RightToRent_GTU_Detailed_Project_Documentation.docx"
+
+# ---------- diagrams ----------
+def box(ax, x, y, w, h, text, fs=8):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.04",
+                                fill=False, linewidth=1.25))
+    ax.text(x+w/2, y+h/2, text, ha="center", va="center", fontsize=fs)
+
+def arrow(ax, a, b):
+    ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=11, linewidth=1))
+
+fig, ax = plt.subplots(figsize=(9, 4.6))
+ax.set_xlim(0, 10); ax.set_ylim(0, 6); ax.axis("off")
+box(ax, .3, 4.1, 1.8, .9, "Tenant / Visitor")
+box(ax, 2.8, 4.1, 2.0, .9, "React + Vite\nFrontend")
+box(ax, 5.7, 4.1, 2.0, .9, "FastAPI\nREST Backend")
+box(ax, 8.2, 4.1, 1.5, .9, "MongoDB")
+box(ax, .6, 1.4, 2.0, .9, "External listing\nsource")
+box(ax, 3.4, 1.4, 2.0, .9, "Python acquisition\n& parser")
+box(ax, 6.4, 1.4, 2.0, .9, "JSON / CSV\nintermediate data")
+arrow(ax, (2.1,4.55),(2.8,4.55)); arrow(ax,(4.8,4.55),(5.7,4.55)); arrow(ax,(7.7,4.55),(8.2,4.55))
+arrow(ax,(2.6,1.85),(3.4,1.85)); arrow(ax,(5.4,1.85),(6.4,1.85)); arrow(ax,(8.4,1.85),(8.9,4.1))
+ax.text(5, .55, "The acquisition/import pipeline is separate from normal tenant browsing.", ha="center", fontsize=8)
+ax.set_title("RightToRent – System Architecture", fontsize=13, weight="bold")
+fig.tight_layout()
+architecture = asset/"architecture.png"; fig.savefig(architecture, dpi=180); plt.close(fig)
+
+fig, ax = plt.subplots(figsize=(8, 5))
+ax.set_xlim(0,10); ax.set_ylim(0,10); ax.axis("off")
+flow_steps = [
+    "Configure source URL, headers and timeout",
+    "Request listing page and validate HTTP status",
+    "Save successful response as pagesave.html",
+    "Parse JSON-LD / available structured content",
+    "Normalize fields and validate required values",
+    "Deduplicate using stable source identifier / URL",
+    "Export JSON or CSV and import into MongoDB",
+    "Verify inserted / updated records and log failures"
+]
+ys = [9,7.85,6.7,5.55,4.4,3.25,2.1,0.95]
+for text_, y in zip(flow_steps, ys):
+    box(ax, 1.5, y-.32, 7, .62, text_, 8)
+for y1,y2 in zip(ys[:-1],ys[1:]):
+    arrow(ax,(5,y1-.33),(5,y2+.33))
+ax.set_title("Property Data Acquisition and Import Workflow", fontsize=12, weight="bold")
+fig.tight_layout()
+workflow = asset/"workflow.png"; fig.savefig(workflow, dpi=180); plt.close(fig)
+
+fig, ax = plt.subplots(figsize=(7,3.2))
+sprints=["S1","S2","S3","S4"]
+ax.plot(sprints,[10,20,30,40],marker="o",label="Planned Value")
+ax.plot(sprints,[8,17,27,36],marker="o",label="Earned Value")
+ax.plot(sprints,[9,19,29,39],marker="o",label="Actual Cost")
+ax.set_title("Illustrative Earned-Value Trend"); ax.set_ylabel("Cumulative effort/value units")
+ax.grid(True,alpha=.3); ax.legend(fontsize=8); fig.tight_layout()
+ev_chart=asset/"earned_value.png"; fig.savefig(ev_chart,dpi=170); plt.close(fig)
+
+fig, ax = plt.subplots(figsize=(7,3))
+ax.plot(["Start","S1","S2","S3","S4"],[40,30,20,10,0],marker="o",label="Ideal")
+ax.plot(["Start","S1","S2","S3","S4"],[40,32,23,14,4],marker="o",label="Illustrative actual")
+ax.set_title("Illustrative Sprint Burndown"); ax.set_ylabel("Remaining work units")
+ax.grid(True,alpha=.3); ax.legend(fontsize=8); fig.tight_layout()
+burn_chart=asset/"burndown.png"; fig.savefig(burn_chart,dpi=170); plt.close(fig)
+
+# ---------- document setup ----------
+doc = Document()
+sec = doc.sections[0]
+sec.top_margin=Inches(.62); sec.bottom_margin=Inches(.62)
+sec.left_margin=Inches(.72); sec.right_margin=Inches(.72)
+sec.header_distance=Inches(.28); sec.footer_distance=Inches(.28)
+
+for style_name, size in [("Normal",9.3),("Title",23),("Heading 1",14),("Heading 2",10.8),("Heading 3",9.8)]:
+    st=doc.styles[style_name]
+    st.font.name="Times New Roman"
+    st._element.rPr.rFonts.set(qn("w:eastAsia"),"Times New Roman")
+    st.font.size=Pt(size)
+    st.font.color.rgb=RGBColor(0,0,0)
+doc.styles["Normal"].paragraph_format.space_after=Pt(3)
+doc.styles["Normal"].paragraph_format.line_spacing=1.05
+for sname in ["Heading 1","Heading 2","Heading 3"]:
+    doc.styles[sname].paragraph_format.space_before=Pt(5)
+    doc.styles[sname].paragraph_format.space_after=Pt(2)
+
+header=sec.header.paragraphs[0]
+header.alignment=WD_ALIGN_PARAGRAPH.CENTER
+rr=header.add_run("GUJARAT TECHNOLOGICAL UNIVERSITY  |  INTEGRATED MCA  |  SOFTWARE PROJECT")
+rr.bold=True; rr.font.size=Pt(8)
+footer=sec.footer.paragraphs[0]
+footer.alignment=WD_ALIGN_PARAGRAPH.CENTER
+footer.add_run("RightToRent  |  Page ")
+field=OxmlElement("w:fldSimple"); field.set(qn("w:instr"),"PAGE"); footer._p.append(field)
+
+def addp(text="", boldlead=None):
+    p=doc.add_paragraph()
+    if boldlead and text.startswith(boldlead):
+        p.add_run(boldlead).bold=True
+        p.add_run(text[len(boldlead):])
+    else:
+        p.add_run(text)
+    return p
+
+def heading(text, level=2):
+    doc.add_heading(text, level=level)
+
+def bullets(items):
+    for item in items:
+        p=doc.add_paragraph(style="List Bullet")
+        p.paragraph_format.space_after=Pt(1)
+        p.paragraph_format.left_indent=Inches(.22)
+        p.paragraph_format.first_line_indent=Inches(-.12)
+        p.add_run(item)
+
+def add_table(headers, rows, widths=None, font=7.5):
+    t=doc.add_table(rows=1, cols=len(headers))
+    t.style="Table Grid"; t.alignment=WD_TABLE_ALIGNMENT.CENTER
+    t.autofit=True
+    for i,h in enumerate(headers):
+        c=t.rows[0].cells[i]; c.text=str(h)
+        sh=OxmlElement("w:shd"); sh.set(qn("w:fill"),"DCEAF4"); c._tc.get_or_add_tcPr().append(sh)
+        for r in c.paragraphs[0].runs: r.bold=True; r.font.size=Pt(font)
+    for row in rows:
+        cells=t.add_row().cells
+        for i,val in enumerate(row):
+            cells[i].text=str(val); cells[i].vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            for p in cells[i].paragraphs:
+                p.paragraph_format.space_after=Pt(1)
+                for r in p.runs: r.font.size=Pt(font)
+    doc.add_paragraph()
+    return t
+
+def add_picture(path, caption, width=5.9):
+    p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+    p.add_run().add_picture(str(path),width=Inches(width))
+    cp=doc.add_paragraph(caption); cp.alignment=WD_ALIGN_PARAGRAPH.CENTER
+    cp.paragraph_format.space_after=Pt(3)
+    for r in cp.runs: r.italic=True; r.font.size=Pt(8)
+
+def new_page(title, intro=None):
+    doc.add_page_break()
+    doc.add_heading(title, level=1)
+    if intro: addp(intro)
+
+# ---------- cover ----------
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.paragraph_format.space_before=Pt(65)
+r=p.add_run("GUJARAT TECHNOLOGICAL UNIVERSITY"); r.bold=True; r.font.size=Pt(19)
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+r=p.add_run("INTEGRATED MASTER OF COMPUTER APPLICATIONS\n9TH SEMESTER"); r.bold=True; r.font.size=Pt(14)
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.paragraph_format.space_before=Pt(48)
+r=p.add_run("SOFTWARE PROJECT DOCUMENTATION"); r.bold=True; r.font.size=Pt(20)
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+r=p.add_run("RightToRent"); r.bold=True; r.font.size=Pt(27)
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+p.add_run("A Location-Aware Rental Property Discovery Web Application").italic=True
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.paragraph_format.space_before=Pt(40)
+p.add_run("Subject Name: Software Project\nSubject Code: 2698605\n\nSubmitted By:\n[Student Name]\n[Enrollment Number]\n\nUnder the Guidance of:\n[Faculty Guide Name]\n\nAcademic Year: [20__–__]")
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.paragraph_format.space_before=Pt(35)
+p.add_run("Department of Computer Applications").bold=True
+
+# ---------- contents ----------
+new_page("TABLE OF CONTENTS")
+toc = [
+("1. Introduction",["1.1 Existing System","1.2 Need for the New System","1.3 Objective of the New System","1.4 Problem Definition","1.5 Core Components","1.6 Project Profile","1.7 Assumptions and Constraints","1.8 Advantages and Limitations of the Proposed System"]),
+("2. Requirement Determination & Analysis",["2.1 Requirement Determination","2.2 Targeted Users"]),
+("3. System Design",["3.1 Use Case Diagram","3.2 Class Diagram","3.3 Interaction Diagram","3.4 Activity Diagram","3.5 Data Dictionary"]),
+("4. Development",["4.1 Coding Standards"]),
+("5. Agile Documentation",["5.1 Agile Project Charter","5.2 Agile Roadmap / Schedule","5.3 Agile Project Plan","5.4 Agile User Story (Minimum 3 Tasks)","5.5 Agile Release Plan","5.6 Agile Sprint Backlog","5.7 Agile Test Plan","5.8 Earned-value and burn charts"]),
+("6. Proposed Enhancements",[]),("7. Conclusion",[]),("8. Bibliography",[])
+]
+for title, subs in toc:
+    p=doc.add_paragraph(); p.paragraph_format.space_after=Pt(2); p.add_run(title).bold=True
+    for sub in subs:
+        p=doc.add_paragraph(); p.paragraph_format.left_indent=Inches(.3); p.paragraph_format.space_after=Pt(0); p.add_run(sub)
+addp("Document note: Each numbered subsection is intentionally started on a separate page. Complete the academic placeholders and verify implementation-specific statements against the final submitted source code.")
+
+# ---------- project overview ----------
+new_page("PROJECT OVERVIEW",
+"RightToRent is a web-based rental property discovery project. Its purpose is to organize available rental listing information into a structured database and provide a browser interface through which users can discover and inspect properties. The project separates the user-facing application from the property data acquisition process.")
+add_table(["Layer","Technology","Responsibility"],[
+("Frontend","React + Vite","Renders the browser interface and communicates with backend endpoints."),
+("Backend","Python FastAPI","Provides REST APIs, validates requests and coordinates application operations."),
+("Database","MongoDB","Persists property and user-related documents."),
+("Data acquisition","Python scripts","Requests listing pages, saves HTML, extracts available structured data and prepares normalized records."),
+("Data exchange","JSON / CSV","Intermediate formats for validation and database import."),
+("Geospatial preparation","MongoDB 2dsphere index","Supports geospatial queries when valid GeoJSON Point coordinates exist."),
+("Development","Windows, Python venv, Node/npm, MongoDB","Local development and testing environment.")])
+heading("Project-specific implementation context",2)
+addp("The project history establishes a React/Vite frontend, a FastAPI backend, MongoDB persistence, property-related API modules, authentication work and a Python extraction/import workflow. The acquisition work examined Housing.com listing pages and used saved HTML and structured-data parsing. HTTP 502 responses from the scraping service were observed during extraction.")
+heading("Accuracy of this report",2)
+addp("This report distinguishes implemented architecture from planned or conditional functionality. A module name or database index alone does not prove that a user-facing workflow is complete. Features such as favourites, enquiries, owner dashboards, map interactions and production geospatial search must be verified against the final running build before being presented as completed.")
+heading("Data coverage warning",2)
+addp("During the extraction experiment, a source page displayed a listing count of approximately 2,007 while the structured content available to the parser exposed only about 30 records. This demonstrates that page totals and extractable records are not equivalent. The project must report actual imported counts rather than imply complete source coverage.")
+
+# ---------- Introduction subsections ----------
+content_pages = [
+("1. INTRODUCTION",
+"Rental property discovery is often fragmented across online portals, classified advertisements, brokers and informal channels. Each source can present information in a different structure and may omit important details such as deposit, locality, area, availability or coordinates. RightToRent proposes a centralized application that organizes available rental records and exposes them through a consistent web interface.",
+[
+("Project purpose","The project combines a web frontend, a REST backend, a document database and a separate property-data acquisition workflow. The frontend is responsible for presentation and user interaction. FastAPI handles request validation and application operations. MongoDB stores structured records. Python scripts prepare external listing information for import."),
+("Project scope","The academic scope includes requirements analysis, system design, frontend/backend architecture, MongoDB integration, property data preparation, testing and Agile documentation. The system is intended to provide a foundation for rental discovery rather than to act as a broker, property owner verification service or rental transaction platform."),
+("Expected outcome","A reproducible local application in which property data can be prepared, stored and retrieved through backend APIs, with the frontend displaying records returned by the backend.")
+]),
+("1.1 EXISTING SYSTEM",
+"The current rental-search environment consists of multiple independent channels. Tenants may use property portals, classified websites, broker listings, social media posts and offline contacts. These channels are useful individually, but their data is not presented in one common format.",
+[
+("Existing workflow","A tenant searches each portal separately, opens individual advertisements, notes rent and deposit, checks locality, compares photographs and contacts the advertiser. The same property may appear more than once, and an advertisement may remain visible after the property is no longer available."),
+("Major limitations",["Information is distributed across independent websites and offline channels.","Field names and formats differ between sources, making comparison difficult.","Some advertisements omit rent, deposit, area, furnishing, availability or exact locality.","Duplicate advertisements can appear across platforms or at different times.","Users may need to switch between listing pages, maps and messaging applications.","The freshness and authenticity of information may be difficult to determine from the advertisement alone."]),
+("Evaluation","Existing portals provide access to advertisements, but they do not eliminate fragmented searching or inconsistent information. RightToRent focuses on organizing available information into a common structure. It does not claim to verify every advertisement or replace the original source.")
+]),
+("1.2 NEED FOR THE NEW SYSTEM",
+"A centralized rental discovery system is useful because it can reduce repetitive manual comparison and provide a consistent data model for searching and presenting property information.",
+[
+("Functional need",["Provide one interface for viewing available property records.","Organize common fields such as rent, property type, bedroom count, locality and city.","Allow the backend to retrieve records using supported filters.","Keep account-related operations separate from public browsing.","Display clear loading, empty-result and error states."]),
+("Technical need",["Normalize listing attributes before database insertion.","Use REST APIs to separate frontend presentation from backend logic.","Use MongoDB to store flexible property documents.","Prepare coordinate fields and a geospatial index for location-aware functionality.","Retain source URL and extraction timestamp to support traceability and freshness checks."]),
+("Project justification","The project provides practical experience in full-stack development, API design, document database modelling, data extraction, validation, error handling and iterative software delivery.")
+]),
+("1.3 OBJECTIVE OF THE NEW SYSTEM",
+"The primary objective is to design and develop a web-based rental property discovery application that organizes available listing information and makes it easier for users to inspect potentially suitable accommodation.",
+[
+("Specific objectives",["Develop a responsive frontend using React and Vite.","Develop backend REST endpoints using Python FastAPI.","Configure MongoDB for property and user-related document storage.","Define a normalized property representation for title, type, rent, deposit, bedrooms, bathrooms, area, locality, city, state, images and source metadata where available.","Develop a repeatable extraction workflow that saves HTML and parses available structured data.","Prepare normalized JSON/CSV output for validation and database import.","Use stable source identifiers or URLs to reduce duplicate imports.","Prepare valid GeoJSON location fields and a 2dsphere index for records with coordinates.","Implement and test account workflows that are present in the final build.","Document requirements, design, development, Agile planning and test evidence."]),
+("Measurable success criteria","The backend starts with valid configuration; MongoDB connectivity is verified; property records can be imported and retrieved; the frontend displays backend-sourced data; invalid requests are handled; and setup instructions allow the project to be reproduced.")
+]),
+("1.4 PROBLEM DEFINITION",
+"Rental seekers face difficulty identifying suitable accommodation because listing information is scattered across multiple channels and represented in inconsistent formats. Manual comparison increases search effort, while incomplete, duplicated or stale advertisements reduce the usefulness of search results.",
+[
+("Formal problem statement","Design and implement a web-based rental property discovery system that prepares available listing information as normalized records, stores the records in MongoDB, exposes them through REST APIs and presents them through a React-based user interface."),
+("Input","Listing-page content or structured data; user search criteria; registration/login details; optional geographic coordinates; and user actions such as saving or enquiring where those modules are enabled."),
+("Processing","Request and parse source pages, normalize property attributes, validate records, identify duplicates, persist documents, validate API requests, query the database and render the results."),
+("Output","Property listing records, property detail information, search results and account-related responses supported by the enabled application modules."),
+("System boundary","The application does not guarantee that a property is currently available, verify legal ownership, negotiate rent, process rental payments or execute rental agreements.")
+]),
+("1.5 CORE COMPONENTS",
+"RightToRent is divided into components with clearly separated responsibilities. This reduces coupling and allows the frontend, backend, database and acquisition scripts to be developed and tested independently.",
+[
+("Frontend – React and Vite","The frontend renders the browser interface, manages user interaction and sends HTTP requests to backend endpoints. It should handle loading, success, empty and error states. It must not connect directly to MongoDB or contain private credentials."),
+("Backend – FastAPI","The backend exposes REST endpoints, validates request data, applies application rules and coordinates database operations. Functional modules can be separated into routers, schemas, services and database configuration."),
+("Database – MongoDB","MongoDB stores property and user-related documents. Its flexible document structure is suitable for property attributes that may be missing or vary between listing sources. Indexes should support common queries and uniqueness rules."),
+("Property acquisition pipeline","Python scripts request listing pages, save successful HTML responses, parse JSON-LD or other available structured content, normalize fields, identify duplicates and export intermediate JSON/CSV records."),
+("Authentication and access control","The authentication layer validates user credentials and issues/verifies authentication tokens according to the configured implementation. Passwords must be stored as hashes. Protected operations require authorization checks."),
+("Development environment","The local environment uses Windows, a Python virtual environment, Node.js/npm and a MongoDB service. Configuration values and credentials should be supplied through environment variables.")
+]),
+("1.6 PROJECT PROFILE",
+"This section records the academic identity and technical profile of the project. Dependency versions and personal academic particulars should be completed from the final submission records.",
+[
+("Academic particulars","Project Title: RightToRent – Location-Aware Rental Property Discovery Web Application\nUniversity: Gujarat Technological University\nProgramme: Integrated MCA\nSemester: 9th Semester\nSubject: Software Project\nSubject Code: 2698605\nBranch: MCA Integrated"),
+("Technical profile","Frontend: React.js with Vite\nBackend: Python FastAPI\nDatabase: MongoDB\nData acquisition: Python request and parsing scripts\nIntermediate data: JSON and CSV\nStructured extraction: JSON-LD / page-embedded structured content where available\nGeospatial preparation: MongoDB 2dsphere index\nDevelopment platform: Windows"),
+("Submission particulars","Student Name: [Enter student name]\nEnrollment Number: [Enter enrollment number]\nProject Guide: [Enter faculty guide]\nAcademic Year: [Enter academic year]\nDepartment: Department of Computer Applications"),
+("Intended users","Primary user: tenant/rental seeker. Supporting users: data administrator and, if the relevant module exists, property owner.")
+]),
+("1.7 ASSUMPTIONS AND CONSTRAINTS",
+"The system depends on source-data availability, network access, database configuration and accurate normalization. These assumptions and constraints affect both implementation and the reliability of search results.",
+[
+("Assumptions",["Users have a modern browser and network connectivity.","The backend can connect to the configured MongoDB database.","Some listing fields are optional and may not be available in the source page.","Only records with valid coordinates can participate in geospatial queries.","External websites may change their HTML structure or embedded data without notice.","All user-controlled input is potentially incomplete or invalid and must be validated on the server."]),
+("Technical constraints",["External sources may apply rate limits, bot protection, request restrictions or temporary outages.","The total listing count shown on a page may exceed the number of records exposed in its structured content.","Network failures and HTTP errors can interrupt extraction.","A 2dsphere index requires valid GeoJSON location data.","Local development success does not prove production scalability, uptime or security.","The application must comply with applicable website terms and content-reuse requirements."]),
+("Risk mitigation","Use request timeouts and bounded retries; log source and parser failures; retain HTML snapshots for reproducibility; validate required fields; preserve source metadata; prevent unintended duplicates; protect secrets; and mark stale or incomplete records clearly.")
+]),
+("1.8 ADVANTAGES AND LIMITATIONS OF THE PROPOSED SYSTEM",
+"The proposed system offers a modular foundation for rental discovery. Its effectiveness is dependent on the quality, completeness, legality and freshness of the property data that can be obtained.",
+[
+("Advantages",["Centralizes available property records in one database.","Separates user interface, API logic, persistence and data preparation.","Uses a flexible document model for variable listing attributes.","Provides a foundation for common property filters and location-aware discovery.","Supports repeatable parsing through saved HTML and intermediate exports.","Can be extended with additional sources and user workflows without replacing the overall architecture."]),
+("Limitations",["Extracted records may become outdated after collection.","Structured page content may expose only a subset of the total listings displayed by a source.","Some records may lack coordinates, images, area, deposit or availability.","Scraping may fail due to HTTP errors, anti-bot controls, network issues or source changes; HTTP 502 failures were observed during the project.","Technical access to a page does not automatically grant permission to republish its text or images.","Features not demonstrated in the final application must not be claimed as completed."]),
+("Operational implication","The interface should communicate that listing information is sourced data and may require confirmation with the original advertiser. Future releases should add freshness checks, source attribution and moderation.")
+])
+]
+
+for title, intro, blocks in content_pages:
+    new_page(title, intro)
+    for h, body in blocks:
+        heading(h,2)
+        bullets(body) if isinstance(body,list) else addp(body)
+
+# ---------- requirements ----------
+new_page("2. REQUIREMENT DETERMINATION & ANALYSIS",
+"Requirement determination identifies what the system must do, who will use it and the quality standards it must satisfy. The requirements are organized around the main project workflow: prepare property data, persist records, expose API operations and display the resulting information.")
+heading("Requirement sources",2)
+addp("The requirements are derived from the rental discovery problem, expected tenant workflows, the implemented React/FastAPI/MongoDB architecture, the property acquisition experiment and the GTU Software Project scope.")
+heading("Requirement prioritization",2)
+addp("The critical delivery path is property data acquisition → normalization → MongoDB import → backend retrieval → frontend presentation. Account management and secondary workflows should be delivered after the core property discovery path is stable.")
+heading("Requirement identifiers",2)
+addp("FR denotes a functional requirement and NFR denotes a non-functional requirement. These identifiers can be reused in the test plan and final verification sheet.")
+
+new_page("2.1 REQUIREMENT DETERMINATION",
+"Requirements define observable behaviour and quality expectations. The following list is a project baseline; each item should be marked implemented, partially implemented or pending after inspecting the final build.")
+heading("Functional requirements",2)
+bullets([
+"FR-01: The system shall provide a browser-based interface for rental property discovery.",
+"FR-02: The frontend shall communicate with the backend using HTTP requests and structured JSON responses.",
+"FR-03: The backend shall store and retrieve property records from MongoDB.",
+"FR-04: A property record shall support title, property type, rent, deposit, bedroom count, bathroom count, area, address, locality, city, state, coordinates, images and source metadata where available.",
+"FR-05: The acquisition script shall request a configured listing page and validate the HTTP response before parsing.",
+"FR-06: A successful page response shall be saved as a local HTML snapshot for repeatable parsing.",
+"FR-07: The parser shall extract available JSON-LD or other supported structured listing content.",
+"FR-08: The normalization process shall standardize field names and data types and handle optional attributes.",
+"FR-09: The import process shall apply a duplicate-control strategy using a stable source identifier or canonical source URL where available.",
+"FR-10: The backend shall expose property retrieval operations for the frontend.",
+"FR-11: Registration and login operations shall validate submitted data and protect stored passwords.",
+"FR-12: Favourites and enquiries shall be available only if their routes and UI workflows are implemented and tested.",
+"FR-13: Administrative operations shall require appropriate authorization.",
+"FR-14: The system shall return meaningful validation and operational errors rather than exposing internal secrets."
+])
+heading("Non-functional requirements",2)
+bullets([
+"NFR-01 Performance: common property retrieval requests should complete within an acceptable response time under the expected academic demonstration load.",
+"NFR-02 Reliability: failed external requests must be logged and must not corrupt previously imported records.",
+"NFR-03 Security: passwords must be hashed; secrets and tokens must not be committed to source control.",
+"NFR-04 Maintainability: routers, schemas, services, database code and scripts should have clear responsibilities.",
+"NFR-05 Usability: pages should provide consistent navigation, readable property details and visible loading/empty/error states.",
+"NFR-06 Compatibility: the interface should support current desktop browsers and responsive layouts.",
+"NFR-07 Data quality: imported records should be validated, normalized and checked for duplicates.",
+"NFR-08 Extensibility: additional sources and property attributes should be supportable without major architectural changes."
+])
+heading("Environment requirements",2)
+addp("Development OS: Windows 10/11. Backend: Python 3.11 virtual environment recommended for dependency compatibility. Frontend: Node.js and npm. Database: MongoDB Server. Editor: Visual Studio Code or equivalent. Browser: current Chrome, Edge or Firefox. Exact versions should be copied from the final project configuration.")
+
+new_page("2.2 TARGETED USERS",
+"The primary audience is people searching for residential rental accommodation. Supporting users maintain the listing data and system operation. The final access-control model must match the roles and authorization checks present in the submitted code.")
+add_table(["User category","Primary goal","Typical operations","Access considerations"],[
+("Visitor / tenant","Discover suitable rental options","Browse property records, search, inspect listing details","Public access should expose only approved listing fields."),
+("Registered tenant","Use personalized functions","Register, log in, save favourites or submit enquiries if enabled","Authenticated actions must be scoped to the current user."),
+("Administrator / data manager","Maintain data quality","Review imports, correct or moderate records if enabled","Privileged API routes require administrator authorization."),
+("Property owner (conditional)","Manage owned property records","Submit or update listings if owner workflow exists","Ownership checks and moderation are required.")
+])
+heading("Primary user: tenant",2)
+addp("A tenant generally begins with a location or property requirement, reviews matching results, compares rent and property characteristics, and opens a listing to inspect further details. The system should minimize unnecessary navigation and present missing information transparently.")
+heading("Supporting user: data administrator",2)
+addp("A data administrator is responsible for the quality and operational reliability of imported records. Relevant responsibilities include reviewing failed imports, identifying duplicates, checking stale records and ensuring that only permitted information is stored and displayed.")
+heading("Role boundary",2)
+addp("Do not describe an owner dashboard or administrator moderation panel as an implemented feature unless the final application contains the corresponding screens, API routes and authorization tests.")
+
+# ---------- system design ----------
+new_page("3. SYSTEM DESIGN",
+"System design translates requirements into the architecture, domain model, interactions, workflows and data structures required for implementation. RightToRent follows a layered client-server architecture with a separate data acquisition pipeline.")
+heading("Architectural layers",2)
+bullets([
+"Presentation layer: React components render property results and collect user input.",
+"API layer: FastAPI routes receive HTTP requests and validate parameters and request bodies.",
+"Service/data-access layer: application logic prepares database queries and coordinates operations.",
+"Persistence layer: MongoDB stores property and user-related documents.",
+"Acquisition layer: independent Python scripts retrieve and parse source pages and prepare import data."
+])
+add_picture(architecture,"Figure 3.1: High-level architecture of RightToRent.")
+heading("Design principles",2)
+bullets(["Separation of concerns between presentation, business logic, storage and acquisition.","Server-side validation of user-controlled values.","Traceability of imported records through source URLs and timestamps.","Explicit handling of missing optional attributes.","Controlled failure handling for network, parsing and database operations."])
+
+new_page("3.1 USE CASE DIAGRAM",
+"The use-case model identifies the external actors and the main actions they perform. It describes the conceptual application boundary; each use case must be mapped to a working screen and API before it is treated as implemented.")
+add_table(["Actor","Use cases","Preconditions / expected result"],[
+("Tenant / Visitor","Browse properties; search or filter; view property details; register; log in","Property discovery requires the API and stored records. Account actions require valid input."),
+("Registered tenant","Manage favourites; submit or view enquiries, if enabled","Requires authentication; user data must be isolated by account."),
+("Administrator / Data Manager","Review imports; maintain records; moderate content, if enabled","Requires privileged authorization and an implemented admin workflow."),
+("External listing source","Provide page content to the acquisition script","Used by a separate data-preparation process, not directly by the tenant UI.")
+])
+heading("Primary use-case descriptions",2)
+bullets([
+"Browse properties: the visitor requests property records and views the results returned by the backend.",
+"Search/filter properties: the user supplies supported criteria such as city, locality, rent range or property type; the backend applies only filters actually implemented.",
+"View property details: the user opens a property record and reviews available attributes and source information.",
+"Register/login: the user submits account information; the backend validates credentials and returns the configured authentication response.",
+"Manage favourites: an authenticated user saves or removes a property, if this feature is enabled.",
+"Submit enquiry: an authenticated user sends a message associated with a property, if this feature is enabled.",
+"Maintain listings: an authorized administrator reviews or changes records through implemented administrative operations."
+])
+heading("Preconditions and postconditions",2)
+addp("A property search requires the backend service and database to be available. A successful search returns a structured result set; an empty search returns an empty result state. Protected actions require a valid identity and must not allow one user to access another user's private records.")
+
+new_page("3.2 CLASS DIAGRAM",
+"The domain model describes the main logical entities and their relationships. MongoDB stores documents rather than enforcing relational foreign keys, so the relationships below are logical references and must be reconciled with the actual collection names.")
+add_table(["Entity / collection","Representative attributes","Purpose / relationship"],[
+("User","_id, name, email, password_hash, role, created_at","Account identity. Email should be unique; password_hash stores a secure hash only."),
+("Property","_id, title, property_type, rent, deposit, bedrooms, bathrooms, area, address, locality, city, state, location, images, source_url, scraped_at_utc","Core rental listing document. Several attributes may be optional or source-dependent."),
+("Favorite","_id, user_id, property_id, created_at","Associates a user with a saved property. A unique user/property pair is recommended."),
+("Enquiry","_id, user_id, property_id, message, status, created_at","Stores a tenant enquiry if that workflow is enabled."),
+("SavedSearch (future)","_id, user_id, filters, created_at","Stores reusable search criteria if added."),
+("Report / moderation (future)","_id, property_id, reporter_id, reason, status, created_at","Supports reports of stale or inaccurate listings if added.")
+])
+heading("Logical relationships",2)
+bullets([
+"One User can have multiple Favorite records; each Favorite references one Property.",
+"One User can create multiple Enquiry records; each Enquiry references one Property.",
+"One Property can be referenced by multiple users' favourites and enquiries.",
+"Administrative changes should be attributable to an authorized administrator when auditability is required."
+])
+heading("Data integrity considerations",2)
+addp("Validate referenced identifiers before creating dependent documents. Prevent duplicate favourites for the same user/property pair. Check ownership and authorization on every protected operation. Verify actual collection and field names against the final MongoDB database before presenting this logical model as the physical schema.")
+
+new_page("3.3 INTERACTION DIAGRAM",
+"The interaction sequence below describes the property discovery request from the browser to the database and back. The exact endpoint path should be copied from the final FastAPI router rather than assumed from the conceptual sequence.")
+add_table(["Step","Participant","Interaction / responsibility"],[
+("1","Tenant","Opens the discovery page and enters search criteria."),
+("2","React frontend","Performs basic input checks and sends an HTTP request to the property API."),
+("3","FastAPI router","Receives the request and validates query parameters."),
+("4","Property service / data layer","Builds a MongoDB query using supported search criteria."),
+("5","MongoDB","Returns matching property documents."),
+("6","FastAPI router","Converts database-specific values, including ObjectId, into JSON-safe response data."),
+("7","React frontend","Renders property cards/details or an empty/error state.")
+])
+heading("Authentication interaction",2)
+bullets([
+"The user submits registration or login information through the frontend.",
+"The authentication endpoint validates the request schema.",
+"For login, the backend retrieves the account and verifies the submitted password against the stored password hash.",
+"On successful authentication, the backend issues the configured token or session response.",
+"The frontend includes the authentication credential in subsequent protected requests according to the implemented design.",
+"The backend validates the credential and enforces role and ownership rules before returning protected data."
+])
+heading("Failure paths",2)
+addp("If MongoDB is unavailable, the backend must return a controlled service error. If the request parameters are invalid, the API should return a validation response. If the user is unauthenticated or unauthorized, protected operations must be rejected without exposing private information.")
+
+new_page("3.4 ACTIVITY DIAGRAM",
+"The activity workflow represents the property acquisition and import pipeline. It is separated from the tenant's normal browsing process so that source requests and parsing can be run, inspected and repeated independently.")
+add_picture(workflow,"Figure 3.2: Property data acquisition and import workflow.",width=5.7)
+heading("Decision points and exception handling",2)
+bullets([
+"If the source request fails or returns an unsuccessful HTTP status, log the failure and do not treat the response as valid listing data.",
+"Save a successful HTML response before parsing so parser defects can be reproduced without downloading the page again.",
+"If JSON-LD or expected structured content is absent, record a parsing warning rather than inventing fields.",
+"Validate required identifying fields and allow optional fields to remain missing when appropriate.",
+"If a stable source identifier already exists, apply the documented skip/update policy rather than inserting an unintended duplicate.",
+"If MongoDB is unavailable, stop the import safely and retain the intermediate export for a later retry.",
+"After import, compare source/export/import counts and inspect representative documents."
+])
+heading("Why this workflow is separate",2)
+addp("External page retrieval can be slow, restricted or unreliable. Separating acquisition from the user-facing API prevents a tenant's normal property search from depending on a live request to an external listing website.")
+
+new_page("3.5 DATA DICTIONARY",
+"The data dictionary defines the logical property and user attributes used by the application. Exact BSON types and field spellings must be confirmed from the final schemas, parser output and MongoDB documents.")
+add_table(["Field","Logical type","Description / validation"],[
+("_id","ObjectId","MongoDB document identifier; convert to string in JSON responses."),
+("title","String","Listing headline; trim leading/trailing whitespace."),
+("property_type","String","Apartment, house, studio or source-specific category."),
+("rent","Number","Non-negative monthly rental amount where available."),
+("deposit","Number","Security deposit where available; may be missing."),
+("currency","String","Consistent currency code or symbol; avoid mixing units."),
+("bedrooms","Integer","Non-negative bedroom/BHK count when present."),
+("bathrooms","Number","Bathroom count when available."),
+("area","Number / String","Area value; store a separate unit such as sq ft or sq m."),
+("address","String","Full or partial source address."),
+("locality","String","Neighbourhood/locality used for discovery filters."),
+("city","String","City associated with the property."),
+("state","String","State associated with the property."),
+("location","GeoJSON Object","Point geometry; coordinates must be [longitude, latitude]."),
+("images","Array[String]","Image URLs; validate and confirm permission to reuse."),
+("availability","String / Boolean","Source availability state; may be unknown or stale."),
+("source_url","String","Original listing URL used for traceability and duplicate control."),
+("scraped_at_utc","Date / ISO string","Timestamp when the record was extracted."),
+("email","String","Account email; validate format and enforce uniqueness."),
+("password_hash","String","Secure password hash; never store plaintext password."),
+("role","String","Role such as tenant/owner/admin only if supported by authorization code.")
+])
+heading("Geospatial data rule",2)
+addp("GeoJSON Point coordinates must be stored in longitude-latitude order: [longitude, latitude]. A 2dsphere index supports geospatial operations only when the indexed values are valid GeoJSON. Missing or invalid coordinates must not be treated as valid locations.")
+heading("Data quality rules",2)
+bullets(["Normalize whitespace and field names before import.","Represent numeric values consistently; do not mix numeric rent and free-text rent in the same field.","Store area units explicitly.","Retain the source URL and extraction timestamp where available.","Do not infer missing rent, availability, coordinates or property attributes.","Define a stable duplicate-control key and document whether an existing record is skipped or updated."])
+
+# ---------- development ----------
+new_page("4. DEVELOPMENT",
+"Development translates the approved design into working frontend, backend, database and acquisition components. The project is developed and tested in a local Windows environment, with each layer independently configurable.")
+heading("Frontend development",2)
+addp("The React/Vite frontend is responsible for rendering pages and collecting user input. Components should be reusable and should call the backend through a centralized API layer. The frontend should not contain database credentials or make direct database connections. Each data-driven view should handle loading, successful response, empty results and API failure.")
+heading("Backend development",2)
+addp("FastAPI provides the REST interface. Endpoint handlers should validate incoming data through schemas and delegate business operations to service or database functions. Routers should be separated by responsibility, such as authentication, properties, favourites, enquiries and administration where those modules are present.")
+heading("Database development",2)
+addp("MongoDB stores property documents and account-related data. Indexes should be created for frequently queried fields and unique identifiers. The location field should use valid GeoJSON if geospatial queries are required. Database initialization should report connection failures accurately.")
+heading("Data acquisition development",2)
+addp("The Python acquisition process requests a source page, validates the response, saves the HTML snapshot, parses available structured content, normalizes fields and exports intermediate data. The importer should validate records, apply duplicate-control logic and log inserted, updated, skipped and failed counts.")
+heading("Integration sequence",2)
+bullets(["Confirm MongoDB service and connection string.","Start the FastAPI backend and verify its health endpoint.","Run the frontend and verify the configured API base URL/CORS settings.","Import a controlled property dataset.","Confirm that the same records are returned through the API and rendered in the UI."])
+
+new_page("4.1 CODING STANDARDS",
+"Coding standards are used to maintain consistency, readability, security and ease of maintenance across the project. The following conventions should be applied consistently and checked during code review.")
+heading("Python standards",2)
+bullets([
+"Follow PEP 8 naming conventions: snake_case for functions and variables; PascalCase for classes.",
+"Use descriptive function names such as fetch_listing_page(), parse_property_records() and import_properties().",
+"Use type hints for function parameters and return values where practical.",
+"Keep MongoDB URI, JWT secret and external service credentials in environment variables.",
+"Use structured logging and include source URL or record identifiers in error messages.",
+"Handle network, parsing and database exceptions explicitly.",
+"Separate routers, schemas, services, database configuration and command-line scripts.",
+"Use a virtual environment and record dependencies in requirements.txt."
+])
+heading("React / JavaScript standards",2)
+bullets([
+"Use PascalCase for React component names and camelCase for variables and functions.",
+"Keep reusable components separate from page-level components.",
+"Centralize API base URLs and request configuration.",
+"Use clear state management for loading, success, empty and error states.",
+"Validate user input in the interface while treating backend validation as authoritative.",
+"Do not place private credentials or privileged secrets in frontend source files.",
+"Use consistent formatting, meaningful component names and reusable UI patterns."
+])
+heading("API and database standards",2)
+bullets([
+"Use appropriate HTTP methods and status codes.",
+"Return predictable JSON response structures and meaningful error messages.",
+"Validate all user-controlled input on the server.",
+"Convert MongoDB ObjectId values to JSON-safe strings.",
+"Create indexes for frequent queries and uniqueness requirements.",
+"Never return password hashes, private tokens or unnecessary personal data.",
+"Use ownership checks for user-specific records."
+])
+heading("Version control and configuration",2)
+addp("Use meaningful commit messages and keep virtual environments, node_modules, local database files and secrets out of source control. Provide setup instructions and an example environment file without real credentials. A feature should be marked complete only after its acceptance criteria and relevant tests pass.")
+
+# ---------- Agile ----------
+new_page("5. AGILE DOCUMENTATION",
+"Agile documentation describes how the work is planned, prioritized, implemented, reviewed and tested in increments. A lightweight Scrum-style process is appropriate for an academic full-stack project.")
+heading("Agile working approach",2)
+bullets([
+"Maintain a prioritized product backlog containing user-visible features and technical tasks.",
+"Select a realistic set of backlog items during sprint planning.",
+"Define a sprint goal and acceptance criteria before implementation.",
+"Review the working increment at the end of each sprint.",
+"Record blockers, defects and improvement actions.",
+"Update the backlog when source-data constraints or technical discoveries change project scope."
+])
+heading("Project artefacts",2)
+addp("The Agile artefacts include a project charter, roadmap, sprint plan, user stories, release plan, sprint backlog, test plan, defect log and progress charts. Dates, estimates and completed-work values should be based on actual project records.")
+addp("Important: the roadmap and charts in this report are illustrative planning examples. They must be replaced with actual dates and measurements if the report is intended to describe historical project execution.")
+
+new_page("5.1 AGILE PROJECT CHARTER",
+"The Agile Project Charter defines the project vision, objectives, scope, stakeholders, constraints, major risks and the conditions under which an increment is considered complete.")
+add_table(["Charter element","Project definition"],[
+("Project name","RightToRent"),
+("Vision","Organize rental property discovery through a web application supported by structured property data."),
+("User problem","Rental seekers must compare fragmented listings with inconsistent fields and uncertain freshness."),
+("In-scope work","React/Vite frontend, FastAPI backend, MongoDB persistence, property acquisition/import, property retrieval, authentication foundation, design and testing."),
+("Conditional scope","Favourites, enquiries, owner functions, moderation, advanced map search and production geospatial filtering are included only if verified in the final build."),
+("Out of scope","Guaranteeing listing accuracy or availability, legal ownership verification, rent negotiation, payment processing and rental contract execution."),
+("Stakeholders","Student developer, faculty guide, prospective tenants, data administrator and external listing-source operators."),
+("Major risks","Source access failure, changing page structure, incomplete records, duplicate data, missing coordinates, content reuse restrictions and environment configuration errors."),
+("Definition of done","Code integrated, acceptance criteria met, relevant tests passed, documentation updated and known critical defects disclosed.")
+])
+heading("Project success measures",2)
+bullets(["Backend can connect to the configured database and report connection status correctly.","Property data can be prepared and imported in a repeatable manner.","Imported records can be retrieved through the API.","The frontend can display backend-sourced property data.","Authentication and protected operations pass their applicable tests.","The project can be installed and demonstrated using documented steps."])
+
+new_page("5.2 AGILE ROADMAP / SCHEDULE",
+"The roadmap divides the project into sequential increments. Durations below are indicative planning estimates, not confirmed historical dates. Adjust the schedule to match the actual semester calendar and project progress.")
+add_table(["Phase / sprint","Indicative duration","Planned activities","Expected deliverable"],[
+("Sprint 0 – Initiation","1 week","Problem definition, scope, requirements, architecture and environment setup","Approved scope and runnable development environment."),
+("Sprint 1 – Backend foundation","1 week","FastAPI setup, configuration, routers, schemas and MongoDB connection","Backend starts and database connection is verified."),
+("Sprint 2 – Data acquisition","1–2 weeks","Source request, HTML snapshot, JSON-LD parsing and normalization","Repeatable parser and JSON/CSV export."),
+("Sprint 3 – Database/API","1 week","Import/upsert logic, property schema, retrieval endpoints and indexes","Imported records retrievable through API."),
+("Sprint 4 – Frontend integration","1–2 weeks","React pages, listing cards, API integration and UI states","Frontend displays backend-sourced property records."),
+("Sprint 5 – User modules","1–2 weeks","Authentication, authorization and favourites/enquiries if in scope","Enabled account workflows pass tests."),
+("Sprint 6 – Verification/release","1 week","System testing, bug fixing, documentation and demonstration","Reproducible release candidate and final report.")
+])
+heading("Milestone review",2)
+addp("At each milestone, review the working application rather than relying only on task completion claims. Record the commit or build version, test evidence, known issues and acceptance decision.")
+
+new_page("5.3 AGILE PROJECT PLAN",
+"The Agile Project Plan defines team responsibilities, ceremonies, tools, communication and the process used to move work from backlog to completion.")
+heading("Roles and responsibilities",2)
+bullets([
+"Product owner / stakeholder proxy: clarifies tenant needs, prioritizes requirements and accepts completed functionality.",
+"Developer: designs, implements and integrates frontend, backend, database and acquisition scripts.",
+"Tester: prepares test data, executes test cases, records defects and verifies fixes. In a solo academic project, the developer may perform this role with recorded evidence.",
+"Faculty guide: reviews the scope, technical design, progress and academic deliverables."
+])
+heading("Agile ceremonies",2)
+bullets([
+"Sprint planning: select backlog items according to priority and available capacity; define a sprint goal.",
+"Progress review: record completed work, next tasks, blockers and changes in estimates.",
+"Sprint review: demonstrate the increment and collect feedback from the guide or stakeholder.",
+"Retrospective: identify what worked, what did not and one or more improvement actions.",
+"Backlog refinement: split large tasks, clarify acceptance criteria and reprioritize work."
+])
+heading("Tools and artefacts",2)
+addp("Development tools include the source editor, Git, Python virtual environment, Node.js/npm, MongoDB and browser developer tools. Record the actual task board or tracking tool used. Maintain source code, environment instructions, API documentation, test-case sheet, defect log, sprint backlog, release notes and final report.")
+heading("Change management",2)
+addp("When a source website changes or blocks requests, record the impact, update the relevant backlog item and revise the extraction approach. Changes that affect scope, schedule or user-visible behaviour should be reviewed before implementation.")
+
+new_page("5.4 AGILE USER STORY (MINIMUM 3 TASKS)",
+"User stories express requirements from the perspective of the person receiving value. Each story includes acceptance criteria and at least three implementation tasks so that progress can be planned and verified.")
+add_table(["Story ID / user story","Acceptance criteria","Implementation tasks"],[
+("US-01 – Property discovery\nAs a tenant, I want to browse rental properties so that I can identify potentially suitable options.","API returns property records; visible cards show available attributes; empty and error states are handled; data originates from the backend.","1. Define property response schema and retrieval endpoint. 2. Implement MongoDB query and JSON serialization. 3. Build React listing view and connect it to the API. 4. Test populated, empty and failed API responses."),
+("US-02 – Account access\nAs a user, I want to register and log in so that account-related operations can be protected.","Invalid input is rejected; password is hashed; successful login returns the configured authentication result; protected routes reject invalid credentials.","1. Define registration/login schemas. 2. Implement password hashing and verification. 3. Implement token creation and validation. 4. Test valid, invalid and duplicate-account cases."),
+("US-03 – Property data import\nAs a data manager, I want to import normalized property records so that the application can display available listings.","Source response is checked; HTML snapshot is saved; available structured data is parsed; duplicate policy is applied; failures are logged.","1. Implement source request with timeout and status checks. 2. Save HTML and parse structured listing data. 3. Normalize and export JSON/CSV. 4. Import/upsert records and verify counts.")
+])
+heading("Additional backlog stories",2)
+bullets([
+"US-04: As a tenant, I want to save a property to favourites so I can revisit it later.",
+"US-05: As a tenant, I want to submit an enquiry so I can contact the advertiser.",
+"US-06: As a tenant, I want to search near a selected location so I can compare nearby options.",
+"US-07: As an administrator, I want to identify stale or duplicate records so that listing quality can be improved."
+])
+addp("The additional stories remain planned work unless their UI, API and tests are present in the final build.")
+
+new_page("5.5 AGILE RELEASE PLAN",
+"The release plan groups the product backlog into usable increments. Release labels below are proposed planning identifiers; align them with actual Git tags or build versions if those exist.")
+add_table(["Release","Included capability","Acceptance condition"],[
+("R0 – Technical foundation","Project structure, frontend/backend launch and MongoDB connectivity","Services start using documented configuration; connection status is verified."),
+("R1 – Property data foundation","Page acquisition, HTML snapshot, parsing, normalization and JSON/CSV export","Parser produces validated records from a reproducible input."),
+("R2 – Discovery MVP","MongoDB import, property API and frontend listing integration","User can view records served from MongoDB through the backend."),
+("R3 – Account-enabled build","Registration, login and protected API operations","Authentication and authorization test cases pass."),
+("R4 – Extended discovery","Favourites, enquiries, location filters or administration where implemented","Enabled workflows pass acceptance and regression tests."),
+("Final academic release","Bug fixes, test evidence, diagrams and final documentation","Submitted build is reproducible and known limitations are disclosed.")
+])
+heading("Release readiness checklist",2)
+bullets(["No unresolved critical security or data-loss defect.","Environment variables and setup instructions documented.","Database indexes and sample data verified.","Frontend/backend integration tested.","Known extraction coverage and source limitations documented.","Final report matches the submitted build."])
+
+new_page("5.6 AGILE SPRINT BACKLOG",
+"The sprint backlog converts product requirements into tasks that can be estimated and tracked. Story points are relative planning units, not hours. Status values should be updated to reflect actual project progress.")
+add_table(["ID","Backlog item","Priority","Estimate","Status"],[
+("RT-01","Initialize React/Vite project structure","High","3 SP","Verify"),
+("RT-02","Configure FastAPI application and routers","High","3 SP","Verify"),
+("RT-03","Configure MongoDB connection and indexes","High","3 SP","Verify"),
+("RT-04","Implement listing request and HTML snapshot","High","5 SP","Verify"),
+("RT-05","Parse structured data and normalize property fields","High","8 SP","Verify"),
+("RT-06","Implement duplicate control and database import","High","5 SP","Verify"),
+("RT-07","Expose property retrieval API","High","5 SP","Verify"),
+("RT-08","Integrate React listing UI with live API","High","5 SP","Verify"),
+("RT-09","Implement registration/login and token validation","Medium","8 SP","Verify"),
+("RT-10","Implement favourites/enquiries if in scope","Medium","8 SP","Verify"),
+("RT-11","Test filters, invalid data and failure cases","High","5 SP","Verify"),
+("RT-12","Prepare diagrams, test evidence and report","High","5 SP","Verify")
+])
+heading("Workflow states",2)
+addp("Recommended workflow: To Do → In Progress → Integration/Review → Testing → Done. A task should move to Done only when its acceptance criteria are met and relevant tests pass.")
+heading("Definition of done",2)
+bullets(["Code is committed and integrated.","No known critical defect remains in the completed task.","Input validation and error handling are present.","Relevant tests have been executed and recorded.","Documentation is updated where behaviour or setup has changed."])
+
+new_page("5.7 AGILE TEST PLAN",
+"The test plan verifies individual functions, integration between components and end-to-end user workflows. Test evidence should include the environment, test data, expected result, actual result and pass/fail status.")
+heading("Test levels",2)
+bullets([
+"Unit testing: parser normalization, validation helpers, password verification and utility functions.",
+"Integration testing: FastAPI-to-MongoDB communication, importer-to-database operation and frontend-to-API communication.",
+"System testing: browser workflows from property discovery through property details and account operations.",
+"Regression testing: rerun critical cases after changes to schemas, routes, parser logic or database indexes."
+])
+heading("Test environment",2)
+addp("Windows development system; Python virtual environment; Node.js/npm dependencies; MongoDB service; local FastAPI and frontend servers; browser developer tools; controlled HTML/JSON fixtures. Use test accounts and non-sensitive test data.")
+heading("Representative test cases",2)
+add_table(["Test ID","Scenario / input","Expected result"],[
+("TC-01","Start backend with valid configuration","API starts and database connection status is reported correctly."),
+("TC-02","MongoDB service unavailable","Connection failure is logged and not reported as success."),
+("TC-03","Retrieve properties when records exist","Valid JSON response contains serializable identifiers and expected fields."),
+("TC-04","Retrieve properties from empty collection","API returns a valid empty result without an unhandled exception."),
+("TC-05","Import the same source record twice","Duplicate policy prevents unintended duplicate documents."),
+("TC-06","Parse HTML containing supported JSON-LD","Parser produces normalized property records."),
+("TC-07","Parse HTML without expected structured data","Warning is logged; missing attributes are not fabricated."),
+("TC-08","Source returns HTTP 502","Failure is logged and processing stops or retries safely."),
+("TC-09","Login with valid credentials","Authentication succeeds and configured token/response is returned."),
+("TC-10","Login with invalid credentials","Authentication fails without disclosing sensitive details."),
+("TC-11","Malformed email or missing required field","Validation error is returned."),
+("TC-12","Access protected route without valid token","Request is rejected as unauthorized."),
+("TC-13","Property record has missing coordinates","Record is handled without invalid geospatial assumptions."),
+("TC-14","Validate GeoJSON coordinate order","Coordinates are stored as [longitude, latitude]."),
+("TC-15","Backend API unavailable while UI is open","Frontend displays a controlled error state.")
+])
+heading("Defect management",2)
+addp("For each defect, record an identifier, environment, reproduction steps, expected result, actual result, severity, evidence, fix and retest outcome. Security defects and data-loss defects should be prioritized over cosmetic defects.")
+heading("Test result reporting",2)
+addp("Do not mark a test as Passed without executing it. The final submission should include actual pass/fail results, screenshots or logs where required, and a short explanation of any known failure.")
+
+new_page("5.8 EARNED-VALUE AND BURN CHARTS",
+"Earned-value management compares planned work, completed work and actual effort. Agile burn charts show how much work remains or how much has been completed. The numerical values and charts in this section are illustrative examples only; replace them with actual sprint records before presenting them as project history.")
+heading("Earned-value definitions",2)
+bullets([
+"PV – Planned Value: budgeted value of work scheduled by the reporting date.",
+"EV – Earned Value: budgeted value of work actually completed by the reporting date.",
+"AC – Actual Cost: actual effort or cost spent on the completed work.",
+"SV = EV − PV. A negative Schedule Variance indicates less work completed than planned.",
+"CV = EV − AC. A negative Cost Variance indicates more effort/cost consumed than the value earned.",
+"SPI = EV / PV. A value below 1 indicates progress behind the plan.",
+"CPI = EV / AC. A value below 1 indicates lower cost/effort efficiency than planned."
+])
+heading("Illustrative example",2)
+add_table(["Sprint","PV","EV","AC"],[
+("Sprint 1","10","8","9"),("Sprint 2","20","17","19"),("Sprint 3","30","27","29"),("Sprint 4","40","36","39")
+])
+addp("At Sprint 4: SV = 36 − 40 = −4; CV = 36 − 39 = −3; SPI = 36/40 = 0.90; CPI = 36/39 ≈ 0.92. In this illustrative example, completed work is behind the plan and effort efficiency is below 1.")
+add_picture(ev_chart,"Figure 5.1: Illustrative cumulative planned value, earned value and actual cost.",width=5.7)
+heading("Burndown interpretation",2)
+addp("A sprint burndown chart plots remaining work against time. The ideal line shows the expected reduction in remaining work. An actual line above the ideal line indicates that work is being completed more slowly than planned. Changes in scope should be recorded because they affect the total work remaining.")
+add_picture(burn_chart,"Figure 5.2: Illustrative sprint burndown chart.",width=5.7)
+addp("Replace illustrative data with actual task estimates and completed-work records from the project. Do not use these example values as evidence of actual performance.")
+
+# ---------- enhancements, conclusion, bibliography ----------
+new_page("6. PROPOSED ENHANCEMENTS",
+"The following improvements are proposed for future releases. They are not claims about the current implementation. Each enhancement should be added to the product backlog, estimated and tested before being described as completed.")
+enhancements = [
+("Advanced location discovery","Allow users to grant browser geolocation permission or enter a location manually. Use validated coordinates and radius-based queries to retrieve nearby properties. Provide a clear fallback when location permission is denied."),
+("Interactive map interface","Display property markers, cluster dense areas and synchronize map bounds with the result list. Use an approved map provider and follow attribution, quota and usage requirements."),
+("Data freshness monitoring","Track last-seen timestamps, schedule compliant refreshes, detect removed listings and mark records as stale when they are not reconfirmed."),
+("Compliant multi-source ingestion","Create source-specific adapters that normalize different source formats into a common schema. Review website terms, robots policies, licensing and applicable law before collecting or republishing information."),
+("Duplicate detection","Combine source identifiers, canonical URLs, normalized addresses and selected property attributes to identify likely duplicates across sources."),
+("Saved searches and notifications","Allow tenants to save filter combinations and receive notifications when new or updated records match those criteria."),
+("Security hardening","Add email verification, password reset, rate limiting, secure token lifecycle controls, audit logging and stronger role-based authorization."),
+("Listing moderation","Add a reporting workflow and moderation queue for stale, duplicate or suspicious records. Display clear status indicators to users."),
+("Data quality analytics","Measure source coverage, missing-field rates, duplicate rates, parser failures, stale-record percentage and import success rate."),
+("Deployment and operations","Deploy behind HTTPS, configure production environment variables, add monitoring and backups, centralize logs and introduce automated build/test checks.")
+]
+for h, body in enhancements:
+    heading(h,2); addp(body)
+
+new_page("7. CONCLUSION",
+"RightToRent addresses the problem of fragmented rental discovery by combining a web application, a structured property data model and a separate listing-data acquisition process.")
+heading("Technical outcome",2)
+addp("The project establishes a modular full-stack foundation using React/Vite, FastAPI and MongoDB. The acquisition workflow demonstrates how available listing-page content can be saved, parsed, normalized and prepared for database import. MongoDB provides a flexible document model for property attributes, while a 2dsphere index prepares correctly structured location data for geospatial operations.")
+heading("Challenges encountered",2)
+addp("Project work included local MongoDB service and configuration issues, authentication and database seeding debugging, source-page parsing constraints and external request failures, including HTTP 502 responses from the scraping service. These challenges highlight the importance of reproducible setup instructions, robust logging, data validation and source-independent parser design.")
+heading("Limitations",2)
+addp("The number of records displayed by a source page does not guarantee that all records are exposed in structured content. Extracted listing information may be incomplete, stale or duplicated. Technical access to third-party content does not automatically grant permission to republish it. The accuracy of location-based results depends on valid and complete coordinates.")
+heading("Future direction",2)
+addp("Further work should focus on compliant data acquisition, data freshness, improved duplicate detection, accurate geospatial search, security hardening, moderation and production deployment. All future capabilities should be introduced through the backlog and verified through acceptance tests.")
+heading("Final assessment",2)
+addp("RightToRent provides an academic foundation for a location-aware rental property discovery system. The final evaluation should be based on the features demonstrated by the submitted build and supported by actual test evidence.")
+
+new_page("8. BIBLIOGRAPHY",
+"The following official documentation sources support the technologies and methods used in the project. Add the date on which each source was accessed and include any additional sources that were actually consulted.")
+add_table(["No.","Organization / reference","Use in project"],[
+("1","React Documentation – https://react.dev/","Frontend components, state and application structure."),
+("2","Vite Documentation – https://vite.dev/","Frontend development server and build tooling."),
+("3","FastAPI Documentation – https://fastapi.tiangolo.com/","REST API development, request validation and dependency handling."),
+("4","MongoDB Manual – https://www.mongodb.com/docs/","Document storage, indexes and geospatial data."),
+("5","Python Documentation – https://docs.python.org/3/","Python language and standard library reference."),
+("6","Scrum Guide – https://scrumguides.org/","Agile roles, events and artefacts."),
+("7","Object Management Group, UML – https://www.omg.org/spec/UML/","Unified Modeling Language concepts and notation."),
+("8","Housing.com – https://housing.com/","Listing pages examined during the data acquisition experiment; use and reuse are subject to applicable terms and law.")
+])
+heading("Suggested citation format",2)
+addp("Organization or Author. (Year or n.d.). Title of page or document. URL. Accessed on [DD Month YYYY]. Use one consistent citation style throughout the report.")
+heading("Source-use note",2)
+addp("The inclusion of a website in this bibliography does not grant permission to scrape, store, display or redistribute its content. Review the source's applicable terms and legal requirements before using third-party listing text or images.")
+
+new_page("APPENDIX A – FINAL SUBMISSION VERIFICATION",
+"Use this checklist before submitting the report. Its purpose is to ensure that the documentation matches the actual source code, database and running application.")
+bullets([
+"Replace student name, enrollment number, faculty guide and academic year placeholders.",
+"Verify exact React, Vite, FastAPI, Python and MongoDB versions from the final configuration files.",
+"Verify actual API endpoint paths and include API test evidence.",
+"Verify MongoDB collection names, document fields, indexes and representative records.",
+"Run frontend and backend from a clean setup and record the exact commands.",
+"Test registration, login, password hashing, token validation and role checks.",
+"Verify import counts, duplicate handling, missing-field behaviour and source timestamps.",
+"Verify actual map, geolocation and filter functionality; a 2dsphere index alone does not prove a complete map feature.",
+"Replace proposed Agile schedule, estimates and illustrative chart values with actual project records where available.",
+"Add screenshots of the final UI, API documentation, database records and test execution if required by the faculty guide.",
+"Review third-party source terms and content/image reuse rights.",
+"Update the table of contents and page numbers after final editing."
+])
+heading("Evidence recommended for the final report",2)
+bullets([
+"Frontend screenshots showing real API-sourced property records.",
+"FastAPI documentation or API client evidence for key endpoints.",
+"MongoDB screenshots showing actual property and user documents with sensitive values hidden.",
+"Logs showing a successful import and the handling of failed source requests.",
+"Test case sheet with actual results and pass/fail status.",
+"Git history or sprint board evidence supporting the Agile schedule and progress charts."
+])
+
+# document properties
+doc.core_properties.title = "RightToRent – GTU Software Project Documentation"
+doc.core_properties.subject = "Integrated MCA 9th Semester, Software Project, Subject Code 2698605"
+doc.core_properties.author = "Student"
+doc.core_properties.keywords = "RightToRent, GTU, Integrated MCA, Software Project, React, FastAPI, MongoDB"
+
+doc.save(output)
+print(f"Created: {output}")
+print(f"Size: {output.stat().st_size:,} bytes")

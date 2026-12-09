@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+backend/scripts/pagesave/
+backend/scripts/pagesave.html
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.tmp
