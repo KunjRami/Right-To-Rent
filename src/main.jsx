@@ -69,7 +69,14 @@ function App(){
  const [locationBusy,setLocationBusy]=useState(false);
  const [areaSearch,setAreaSearch]=useState(false);
  useEffect(()=>{localStorage.setItem('rtr-favorites',JSON.stringify(favorites));},[favorites]);
- useEffect(()=>{let live=true; const load=async()=>{setApiBusy(true);setApiError('');try{let query=new URLSearchParams();if(!listingKeyword.trim()){if(areaSearch&&bounds){query.set('south',bounds.south);query.set('north',bounds.north);query.set('west',bounds.west);query.set('east',bounds.east);}else{query.set('lat',center[0]);query.set('lng',center[1]);query.set('radius_km',radius);}}query.set('max_rent',filters.maxRent);if(listingKeyword.trim())query.set('q',listingKeyword.trim());query.set('min_beds',filters.minBeds);if(filters.type!=='Any')query.set('property_type',filters.type);if(filters.furnishing!=='Any')query.set('furnishing',filters.furnishing);query.set('sort',sort);const result=await api(`/properties?${query.toString()}`);if(live)setListings((result.items||[]).map(normalizeProperty));}catch(err){if(live){setApiError('Backend connection unavailable. Start MongoDB and the API server.');setListings([])}}finally{if(live)setApiBusy(false)}};load();return()=>{live=false}},[center,radius,areaSearch,areaSearch?bounds:null,filters.maxRent,filters.minBeds,filters.type,filters.furnishing,sort,listingKeyword]);
+ useEffect(()=>{let live=true; const load=async()=>{setApiBusy(true);setApiError('');try{let query=new URLSearchParams();if(!listingKeyword.trim()){if(areaSearch&&bounds){query.set('south',bounds.south);query.set('north',bounds.north);query.set('west',bounds.west);query.set('east',bounds.east);}else{query.set('lat',center[0]);query.set('lng',center[1]);query.set('radius_km',radius);}}query.set('max_rent',filters.maxRent);if(listingKeyword.trim())query.set('q',listingKeyword.trim());query.set('min_beds',filters.minBeds);if(filters.type!=='Any')query.set('property_type',filters.type);if(filters.furnishing!=='Any')query.set('furnishing',filters.furnishing);query.set('sort',sort);const result=await api(`/properties?${query.toString()}`);if(live)setListings((result.items||[]).map(normalizeProperty));}catch(err){
+    console.error("RightToRent API Error:", err);
+
+    if(live){
+        setApiError(err.message || 'Unable to connect to the backend.');
+        setListings([]);
+    }
+}finally{if(live)setApiBusy(false)}};load();return()=>{live=false}},[center,radius,areaSearch,areaSearch?bounds:null,filters.maxRent,filters.minBeds,filters.type,filters.furnishing,sort,listingKeyword]);
  useEffect(()=>{if(user&&getToken()){api('/favorites').then(r=>setFavorites(r.ids||[])).catch(()=>{})}},[user]);
  const nearbyListings=useMemo(()=>listingKeyword.trim()?listings:listings.filter(p=>{
    const distanceKm=L.latLng(center).distanceTo([p.lat,p.lng])/1000;
